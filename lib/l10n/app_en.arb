@@ -390,5 +390,12 @@
   "colorThemeRoyal": "Royal Indigo",
   "colorThemeBerry": "Berry Rose",
   "colorThemeTeal": "Aqua Teal",
-  "colorThemeAmber": "Warm Amber"
+  "colorThemeAmber": "Warm Amber",
+  "nutritionCarbs": "Carbs",
+  "backendAiTitle": "AI Backend Server",
+  "backendAiSubtitle": "Uses FastAPI Gemini Vision & Analysis",
+  "backendUrlLabel": "Backend Server URL",
+  "testConnectionBtn": "Test Connection",
+  "backendConnectedMsg": "AI Backend connected & ready",
+  "backendOfflineMsg": "Backend unreachable — using on-device fallback"
 }

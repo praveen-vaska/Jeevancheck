@@ -186,6 +186,84 @@ class _JCPressableScaleState extends State<JCPressableScale> {
   }
 }
 
+/// Subtle pulsing scale/glow indicator for scanning & AI processing icons.
+class JCPulseGlow extends StatefulWidget {
+  const JCPulseGlow({
+    super.key,
+    required this.child,
+    required this.glowColor,
+    this.reduceMotion = false,
+  });
+
+  final Widget child;
+  final Color glowColor;
+  final bool reduceMotion;
+
+  @override
+  State<JCPulseGlow> createState() => _JCPulseGlowState();
+}
+
+class _JCPulseGlowState extends State<JCPulseGlow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AnimationConfig.reduceMotion(
+      context,
+      settingReduced: widget.reduceMotion,
+    )) {
+      _controller.stop();
+      _controller.value = 0.5;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AnimationConfig.reduceMotion(
+      context,
+      settingReduced: widget.reduceMotion,
+    )) {
+      return widget.child;
+    }
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final t = _controller.value;
+          return Container(
+            padding: EdgeInsets.all(3.0 + t * 4.0),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.glowColor.withValues(alpha: 0.10 + (1 - t) * 0.12),
+            ),
+            child: child,
+          );
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// Subtle floating/breathing animation for illustrations, hero emblems, and orbs.
 class JCFloatingBob extends StatefulWidget {
   const JCFloatingBob({

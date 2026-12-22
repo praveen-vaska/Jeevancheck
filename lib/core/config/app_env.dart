@@ -30,7 +30,7 @@ abstract final class AppEnv {
 
   static const bool enableBackendSync = bool.fromEnvironment(
     'ENABLE_BACKEND_SYNC',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   static const bool enableCrashlytics = bool.fromEnvironment(

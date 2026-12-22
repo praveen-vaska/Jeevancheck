@@ -1107,4 +1107,27 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get colorThemeAmber => 'सुनहरा अंबर';
+
+  @override
+  String get nutritionCarbs => 'कार्बोहाइड्रेट';
+
+  @override
+  String get backendAiTitle => 'एआई बैकएंड सर्वर';
+
+  @override
+  String get backendAiSubtitle =>
+      'सटीक स्कैन के लिए FastAPI Gemini AI का उपयोग करता है';
+
+  @override
+  String get backendUrlLabel => 'बैकएंड सर्वर URL';
+
+  @override
+  String get testConnectionBtn => 'कनेक्शन जांचें';
+
+  @override
+  String get backendConnectedMsg => 'एआई बैकएंड जुड़ा हुआ है और तैयार है';
+
+  @override
+  String get backendOfflineMsg =>
+      'बैकएंड उपलब्ध नहीं — डिवाइस ओसीआर उपयोग हो रहा है';
 }

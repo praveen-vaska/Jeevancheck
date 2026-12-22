@@ -2217,6 +2217,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Warm Amber'**
   String get colorThemeAmber;
+
+  /// No description provided for @nutritionCarbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs'**
+  String get nutritionCarbs;
+
+  /// No description provided for @backendAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Backend Server'**
+  String get backendAiTitle;
+
+  /// No description provided for @backendAiSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses FastAPI Gemini Vision & Analysis'**
+  String get backendAiSubtitle;
+
+  /// No description provided for @backendUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Backend Server URL'**
+  String get backendUrlLabel;
+
+  /// No description provided for @testConnectionBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Connection'**
+  String get testConnectionBtn;
+
+  /// No description provided for @backendConnectedMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Backend connected & ready'**
+  String get backendConnectedMsg;
+
+  /// No description provided for @backendOfflineMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Backend unreachable — using on-device fallback'**
+  String get backendOfflineMsg;
 }
 
 class _AppLocalizationsDelegate

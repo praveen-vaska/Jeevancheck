@@ -34,42 +34,34 @@ class OcrLabelParser {
     final allergens = _extractAllergens(cleaned);
     final servingSize = _extractServingSize(cleaned);
 
-    final calories = _extractMetric(
-      cleaned,
-      [r'(?:energy|calories|kcal)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:kcal)?'],
-    );
-    final carbs = _extractMetric(
-      cleaned,
-      [r'(?:total\s+)?carbohydrate[s]?\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
-    final sugar = _extractMetric(
-      cleaned,
-      [r'(?:total\s+)?sugar[s]?\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
-    final addedSugar = _extractMetric(
-      cleaned,
-      [r'added\s+sugar[s]?\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
-    final protein = _extractMetric(
-      cleaned,
-      [r'protein\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
-    final totalFat = _extractMetric(
-      cleaned,
-      [r'(?:total\s+)?fat\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
-    final satFat = _extractMetric(
-      cleaned,
-      [r'saturated\s+fat\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
-    final sodium = _extractMetric(
-      cleaned,
-      [r'sodium\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*mg'],
-    );
-    final fiber = _extractMetric(
-      cleaned,
-      [r'(?:dietary\s+)?fib(?:er|re)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*g'],
-    );
+    final calories = _extractMetric(cleaned, [
+      r'(?:energy|calories)\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*(?:kcal|cal)?',
+      r'(\d+(?:\.\d+)?)\s*kcal',
+    ]);
+    final carbs = _extractMetric(cleaned, [
+      r'(?:total\s+)?carbohydrate[s]?\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
+    final sugar = _extractMetric(cleaned, [
+      r'(?:total\s+)?sugar[s]?\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
+    final addedSugar = _extractMetric(cleaned, [
+      r'(?:incl(?:uding)?\.?\s*)?added\s+sugar[s]?\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
+    final protein = _extractMetric(cleaned, [
+      r'protein\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
+    final totalFat = _extractMetric(cleaned, [
+      r'(?:total\s+)?fat\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
+    final satFat = _extractMetric(cleaned, [
+      r'saturated\s+fat[s]?\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
+    final sodium = _extractMetric(cleaned, [
+      r'sodium\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*(?:mg)?',
+    ]);
+    final fiber = _extractMetric(cleaned, [
+      r'(?:dietary\s+)?fib(?:er|re)\s*(?:\([^)]*\))?\s*[:\|\-]?\s*(\d+(?:\.\d+)?)\s*g?',
+    ]);
 
     final expiry = _extractDate(
       cleaned,
@@ -153,10 +145,19 @@ class OcrLabelParser {
   }
 
   String _extractProductName(List<String> lines) {
+    final skipPattern = RegExp(
+      r'^(?:ingredients|ingr|nutrition|nutritional|composition|mfg|mfd|exp|expiry|best\s+before|batch|lot|fssai|lic\.?\s*no|mrp|net\s+wt|net\s+qty|weight|manufactured|marketed|packaged|contains|store\s+in|serving\s+size|[\d\s\-\/]+)$',
+      caseSensitive: false,
+    );
     for (final line in lines) {
       final lower = line.toLowerCase();
-      if (!lower.startsWith('ingredients') &&
+      if (!skipPattern.hasMatch(lower) &&
+          !lower.startsWith('ingredients') &&
           !lower.startsWith('nutrition') &&
+          !lower.startsWith('fssai') &&
+          !lower.startsWith('lic.') &&
+          !lower.startsWith('mrp') &&
+          !lower.startsWith('net wt') &&
           !lower.startsWith('mfg') &&
           !lower.startsWith('exp') &&
           line.length >= 3) {
@@ -176,7 +177,7 @@ class OcrLabelParser {
 
   List<String> _extractIngredients(String text) {
     final regex = RegExp(
-      r'(?:ingredients|composition|contains)\s*[:\-]\s*([^\n]+(?:\n(?!(?:nutrition|allergen|storage|mfg|exp|directions|warning))[^\n]+)*)',
+      r'(?:ingredients|ingr\.?|composition|each\s+\w+\s+contains|contains)\s*(?:\([^)]*\))?\s*[:\-]\s*([^\n]+(?:\n(?!(?:nutrition|nutritional|allergen|storage|mfg|exp|directions|warning|mrp|fssai|net\s+wt))[^\n]+)*)',
       caseSensitive: false,
     );
     final match = regex.firstMatch(text);

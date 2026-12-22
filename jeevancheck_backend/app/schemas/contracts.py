@@ -89,6 +89,35 @@ class AIAnalysisOutput(BaseModel):
     ai_provider_used: str = "deterministic-rules"
 
 
+class ScanImageExtractRequest(BaseModel):
+    image_base64: str = Field(..., min_length=32, max_length=12_000_000)
+    mime_type: str = Field(default="image/jpeg", max_length=40)
+    category_hint: str = Field(default="food", max_length=60)
+    mlkit_raw_text: str = Field(default="", max_length=10000)
+    preferred_language: str = Field(default="English", max_length=40)
+
+
+class ScanImageExtractResponse(BaseModel):
+    product_name: str = ""
+    manufacturer: str = ""
+    category: str = "food"
+    ingredients: list[str] = Field(default_factory=list)
+    allergens: list[str] = Field(default_factory=list)
+    nutrition: dict[str, Any] = Field(default_factory=dict)
+    expiry_date: str | None = None
+    manufacturing_date: str | None = None
+    batch_number: str | None = None
+    active_ingredients: list[str] = Field(default_factory=list)
+    strength: str = ""
+    dosage_instructions: str = ""
+    cosmetic_warnings: str = ""
+    usage_instructions: str = ""
+    raw_label_text: str = ""
+    confidence: float = Field(default=0.85, ge=0.0, le=1.0)
+    quality_warnings: list[str] = Field(default_factory=list)
+    ai_provider_used: str = "gemini-vision"
+
+
 class ScanCreateRequest(BaseModel):
     product_id: str = ""
     product_name: str = Field(..., min_length=1, max_length=255)

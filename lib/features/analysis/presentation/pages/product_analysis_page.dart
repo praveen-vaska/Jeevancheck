@@ -109,8 +109,9 @@ class _ProductAnalysisPageState extends State<ProductAnalysisPage> {
 
   Future<void> _playAudioSummary(
     Product product,
-    ProductAnalysisResult analysis,
-  ) async {
+    ProductAnalysisResult analysis, {
+    List<IngredientInfo> resolvedIngredients = const [],
+  }) async {
     final settings = context.read<SettingsBloc>().state.settings;
     final profile = context.read<HealthProfileBloc>().state.profile;
     final activeLang = _ttsOverridden
@@ -121,6 +122,7 @@ class _ProductAnalysisPageState extends State<ProductAnalysisPage> {
       product: product,
       analysis: analysis,
       profile: profile,
+      resolvedIngredients: resolvedIngredients.isEmpty ? null : resolvedIngredients,
     );
     setState(() {
       _ttsLanguage = activeLang;
@@ -132,6 +134,28 @@ class _ProductAnalysisPageState extends State<ProductAnalysisPage> {
       segments: segments,
       languageCode: _ttsLocaleCode(activeLang),
       speechRate: settings.ttsSpeechRate,
+      onSegmentChanged: (index, total) {
+        if (mounted) {
+          setState(() {
+            _ttsSegIndex = index + 1;
+            _ttsSegTotal = total;
+          });
+        }
+      },
+      onComplete: () {
+        if (mounted) {
+          setState(() {
+            _ttsState = _TtsPlayerState.stopped;
+            _ttsSegIndex = 0;
+          });
+        }
+      },
+    );
+  }
+
+  Future<void> _resumeAudio() async {
+    setState(() => _ttsState = _TtsPlayerState.playing);
+    await sl<PlatformCapabilitiesService>().resumeSpeaking(
       onSegmentChanged: (index, total) {
         if (mounted) {
           setState(() {
@@ -520,6 +544,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                               context,
                               product: product,
                               analysis: analysis,
+                              resolvedIngredients: state.ingredients,
                               colors: colors,
                               textTheme: textTheme,
                             ),
@@ -528,6 +553,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                               context,
                               product: product,
                               analysis: analysis,
+                              resolvedIngredients: state.ingredients,
                               isSaved: isSaved,
                             ),
                             if (_ttsState != _TtsPlayerState.stopped) ...[
@@ -536,6 +562,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                                 context,
                                 product: product,
                                 analysis: analysis,
+                                resolvedIngredients: state.ingredients,
                                 colors: colors,
                                 textTheme: textTheme,
                               ),
@@ -747,6 +774,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
     BuildContext context, {
     required Product product,
     required ProductAnalysisResult analysis,
+    required List<IngredientInfo> resolvedIngredients,
     required JCColorTokens colors,
     required TextTheme textTheme,
   }) {
@@ -814,7 +842,11 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
             ),
             onPressed: _ttsState == _TtsPlayerState.playing
                 ? _stopAudio
-                : () => _playAudioSummary(product, analysis),
+                : () => _playAudioSummary(
+                      product,
+                      analysis,
+                      resolvedIngredients: resolvedIngredients,
+                    ),
             icon: Icon(
               _ttsState == _TtsPlayerState.playing
                   ? LucideIcons.square
@@ -836,6 +868,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
     BuildContext context, {
     required Product product,
     required ProductAnalysisResult analysis,
+    required List<IngredientInfo> resolvedIngredients,
     required bool isSaved,
   }) {
     final l10n = context.l10n;
@@ -859,7 +892,11 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
           JCSecondaryButton(
             label: l10n.listenToAnalysis,
             icon: LucideIcons.volume2,
-            onPressed: () => _playAudioSummary(product, analysis),
+            onPressed: () => _playAudioSummary(
+              product,
+              analysis,
+              resolvedIngredients: resolvedIngredients,
+            ),
           ),
           const SizedBox(width: 8),
           JCSecondaryButton(
@@ -888,6 +925,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
     BuildContext context, {
     required Product product,
     required ProductAnalysisResult analysis,
+    required List<IngredientInfo> resolvedIngredients,
     required JCColorTokens colors,
     required TextTheme textTheme,
   }) {
@@ -950,7 +988,7 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                 )
               else
                 FilledButton.icon(
-                  onPressed: () => _playAudioSummary(product, analysis),
+                  onPressed: _resumeAudio,
                   icon: const Icon(LucideIcons.play, size: 15),
                   label: Text(l10n.resumeLabel),
                 ),
@@ -994,7 +1032,11 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                         _ttsLanguage = lang;
                         _ttsOverridden = true;
                       });
-                      _playAudioSummary(product, analysis);
+                      _playAudioSummary(
+                        product,
+                        analysis,
+                        resolvedIngredients: resolvedIngredients,
+                      );
                     }
                   },
                 ),
@@ -1033,7 +1075,11 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                       context.read<SettingsBloc>().add(
                         SettingsUpdated(settings.copyWith(ttsSpeechRate: rate)),
                       );
-                      _playAudioSummary(product, analysis);
+                      _playAudioSummary(
+                        product,
+                        analysis,
+                        resolvedIngredients: resolvedIngredients,
+                      );
                     }
                   },
                 ),
@@ -1335,6 +1381,13 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                         icon: LucideIcons.flame,
                         accentColor: colors.brand,
                       ),
+                    if (n.carbsPerServingG != null)
+                      NutritionCard(
+                        label: l10n.nutritionCarbs,
+                        valueText: '${n.carbsPerServingG} ${l10n.gramsUnit}',
+                        icon: LucideIcons.wheat,
+                        accentColor: colors.brandSecondary,
+                      ),
                     if (n.sugarPerServingG != null || n.sugarPer100G != null)
                       NutritionCard(
                         label: l10n.nutritionSugar,
@@ -1394,6 +1447,16 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
+                if (analysis.nutritionInterpretation != null &&
+                    analysis.nutritionInterpretation!.isNotEmpty) ...[
+                  Text(
+                    analysis.nutritionInterpretation!,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   title: Text(
@@ -1697,11 +1760,13 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
   }) {
     final l10n = context.l10n;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final questions = JCDomainL10n.recommendationQuestions(
-      context,
-      product,
-      analysis,
-    );
+    final questions = analysis.questionsForProfessional.isNotEmpty
+        ? analysis.questionsForProfessional
+        : JCDomainL10n.recommendationQuestions(
+            context,
+            product,
+            analysis,
+          );
 
     return AppCard(
       gradient: JCGradients.healthBanner(colors, isDark),
@@ -1736,10 +1801,31 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                   ),
                 ),
               ),
+              if (analysis.aiProviderUsed != null &&
+                  analysis.aiProviderUsed!.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.brandSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    analysis.aiProviderUsed!.toUpperCase(),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colors.brand,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
           ExpansionTile(
+            initiallyExpanded: analysis.suggestedActions.isNotEmpty ||
+                (analysis.nutritionInterpretation?.isNotEmpty ?? false),
             tilePadding: EdgeInsets.zero,
             title: Text(
               l10n.detailsToggle,
@@ -1753,12 +1839,34 @@ ${l10n.sourcePrefix}: ${JCDomainL10n.dataSource(context, product)}
                     JCDomainL10n.generalSummary(context, analysis.general),
                     style: textTheme.bodyMedium,
                   ),
+                  if (analysis.suggestedActions.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    for (final action in analysis.suggestedActions)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '✓ $action',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colors.primaryText,
+                          ),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: AppSpacing.sm),
                   for (final q in questions)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text('• $q', style: textTheme.bodySmall),
                     ),
+                  if (analysis.evidenceReferences.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${l10n.sourcePrefix}: ${analysis.evidenceReferences.join(', ')}',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],

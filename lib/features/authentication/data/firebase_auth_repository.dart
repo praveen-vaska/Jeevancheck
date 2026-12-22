@@ -56,7 +56,18 @@ class JeevanCheckAuthRepository implements AuthRepository {
       }
     }
     final raw = await _storage.getString(AppConstants.keyAuthUserJson);
-    return DemoUser.decode(raw);
+    final decoded = DemoUser.decode(raw);
+    if (decoded != null) {
+      final existingToken =
+          await _secureStorage.read(AppConstants.keyAuthIdToken);
+      if (existingToken == null || existingToken.isEmpty) {
+        await _secureStorage.write(
+          AppConstants.keyAuthIdToken,
+          'local_session_${decoded.id}',
+        );
+      }
+    }
+    return decoded;
   }
 
   @override

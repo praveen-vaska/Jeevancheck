@@ -352,5 +352,12 @@
   "colorThemeRoyal": "रॉयल इंडिगो",
   "colorThemeBerry": "बेरी गुलाबी",
   "colorThemeTeal": "एक्वा टील",
-  "colorThemeAmber": "सुनहरा अंबर"
+  "colorThemeAmber": "सुनहरा अंबर",
+  "nutritionCarbs": "कार्बोहाइड्रेट",
+  "backendAiTitle": "एआई बैकएंड सर्वर",
+  "backendAiSubtitle": "सटीक स्कैन के लिए FastAPI Gemini AI का उपयोग करता है",
+  "backendUrlLabel": "बैकएंड सर्वर URL",
+  "testConnectionBtn": "कनेक्शन जांचें",
+  "backendConnectedMsg": "एआई बैकएंड जुड़ा हुआ है और तैयार है",
+  "backendOfflineMsg": "बैकएंड उपलब्ध नहीं — डिवाइस ओसीआर उपयोग हो रहा है"
 }

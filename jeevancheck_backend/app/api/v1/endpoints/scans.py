@@ -4,13 +4,36 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.users import _get_or_create_user
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.core.security import AuthenticatedUser, get_current_user
 from app.database.session import get_db
 from app.models.db_models import ScanRecordModel
-from app.schemas.contracts import ScanCreateRequest
+from app.schemas.contracts import (
+    ScanCreateRequest,
+    ScanImageExtractRequest,
+    ScanImageExtractResponse,
+)
+from app.services.ai.analyzer import run_image_label_extraction
+from app.services.ai.provider import AIProviderError
 
 router = APIRouter(prefix="/scans", tags=["scans"])
+
+
+@router.post("/extract-image", response_model=ScanImageExtractResponse)
+async def extract_scan_image(
+    payload: ScanImageExtractRequest,
+    auth_user: AuthenticatedUser = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    try:
+        return await run_image_label_extraction(payload=payload, settings=settings)
+    except AIProviderError as exc:
+        raise AppError(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="ai_vision_unavailable",
+            message=str(exc),
+        ) from exc
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

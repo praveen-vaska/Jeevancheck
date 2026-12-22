@@ -117,6 +117,7 @@ class NutritionFacts extends Equatable {
     this.servingSizeText,
     this.servingGramsOrMl,
     this.caloriesPerServing,
+    this.carbsPerServingG,
     this.sugarPerServingG,
     this.sugarPer100G,
     this.sodiumPerServingMg,
@@ -134,6 +135,7 @@ class NutritionFacts extends Equatable {
   final String? servingSizeText;
   final double? servingGramsOrMl;
   final double? caloriesPerServing;
+  final double? carbsPerServingG;
   final double? sugarPerServingG;
   final double? sugarPer100G;
   final double? sodiumPerServingMg;
@@ -149,6 +151,7 @@ class NutritionFacts extends Equatable {
 
   bool get hasAnyNutrition =>
       caloriesPerServing != null ||
+      carbsPerServingG != null ||
       sugarPerServingG != null ||
       sugarPer100G != null ||
       sodiumPerServingMg != null ||
@@ -160,6 +163,7 @@ class NutritionFacts extends Equatable {
         servingSizeText,
         servingGramsOrMl,
         caloriesPerServing,
+        carbsPerServingG,
         sugarPerServingG,
         sugarPer100G,
         sodiumPerServingMg,

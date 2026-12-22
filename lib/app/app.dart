@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/di/service_locator.dart';
+import '../core/network/api_client.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
 import '../features/analysis/presentation/bloc/analysis_bloc.dart';
@@ -117,8 +118,10 @@ class _JeevanCheckAppState extends State<JeevanCheckApp> {
                 prev.settings.largeTextBoost != curr.settings.largeTextBoost ||
                 prev.settings.preferredLanguage !=
                     curr.settings.preferredLanguage ||
-                prev.settings.themePalette != curr.settings.themePalette,
+                prev.settings.themePalette != curr.settings.themePalette ||
+                prev.settings.backendBaseUrl != curr.settings.backendBaseUrl,
             builder: (context, settingsState) {
+              sl<ApiClient>().setBaseUrl(settingsState.settings.backendBaseUrl);
               final highContrast = settingsState.settings.highContrast;
               final largeTextBoost = settingsState.settings.largeTextBoost;
               final palette = JCAppThemePalette.fromId(

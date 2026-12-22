@@ -6,6 +6,8 @@ class AppSettings extends Equatable {
   const AppSettings({
     this.preferredLanguage = 'English',
     this.themePalette = 'emerald',
+    this.useBackendAi = true,
+    this.backendBaseUrl = '',
     this.ttsSpeechRate = 0.34,
     this.pushRecallAlerts = true,
     this.personalizedSafetyTips = true,
@@ -19,6 +21,8 @@ class AppSettings extends Equatable {
 
   final String preferredLanguage;
   final String themePalette;
+  final bool useBackendAi;
+  final String backendBaseUrl;
   final double ttsSpeechRate;
   final bool pushRecallAlerts;
   final bool personalizedSafetyTips;
@@ -32,6 +36,8 @@ class AppSettings extends Equatable {
   AppSettings copyWith({
     String? preferredLanguage,
     String? themePalette,
+    bool? useBackendAi,
+    String? backendBaseUrl,
     double? ttsSpeechRate,
     bool? pushRecallAlerts,
     bool? personalizedSafetyTips,
@@ -45,6 +51,8 @@ class AppSettings extends Equatable {
     return AppSettings(
       preferredLanguage: preferredLanguage ?? this.preferredLanguage,
       themePalette: themePalette ?? this.themePalette,
+      useBackendAi: useBackendAi ?? this.useBackendAi,
+      backendBaseUrl: backendBaseUrl ?? this.backendBaseUrl,
       ttsSpeechRate: ttsSpeechRate ?? this.ttsSpeechRate,
       pushRecallAlerts: pushRecallAlerts ?? this.pushRecallAlerts,
       personalizedSafetyTips:
@@ -61,6 +69,8 @@ class AppSettings extends Equatable {
   Map<String, dynamic> toJson() => {
         'preferredLanguage': preferredLanguage,
         'themePalette': themePalette,
+        'useBackendAi': useBackendAi,
+        'backendBaseUrl': backendBaseUrl,
         'ttsSpeechRate': ttsSpeechRate,
         'pushRecallAlerts': pushRecallAlerts,
         'personalizedSafetyTips': personalizedSafetyTips,
@@ -75,6 +85,8 @@ class AppSettings extends Equatable {
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
         preferredLanguage: json['preferredLanguage'] as String? ?? 'English',
         themePalette: json['themePalette'] as String? ?? 'emerald',
+        useBackendAi: json['useBackendAi'] as bool? ?? true,
+        backendBaseUrl: json['backendBaseUrl'] as String? ?? '',
         ttsSpeechRate: (json['ttsSpeechRate'] as num?)?.toDouble() ?? 0.34,
         pushRecallAlerts: json['pushRecallAlerts'] as bool? ?? true,
         personalizedSafetyTips: json['personalizedSafetyTips'] as bool? ?? true,
@@ -101,6 +113,8 @@ class AppSettings extends Equatable {
   List<Object?> get props => [
         preferredLanguage,
         themePalette,
+        useBackendAi,
+        backendBaseUrl,
         ttsSpeechRate,
         pushRecallAlerts,
         personalizedSafetyTips,

@@ -119,6 +119,7 @@ class JCSecondaryButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.expand = false,
+    this.isLoading = false,
     this.foregroundColor,
     this.borderColor,
   });
@@ -127,6 +128,7 @@ class JCSecondaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool expand;
+  final bool isLoading;
   final Color? foregroundColor;
   final Color? borderColor;
 
@@ -135,7 +137,7 @@ class JCSecondaryButton extends StatelessWidget {
     final colors = context.jcColors;
     final fg = foregroundColor ?? colors.brandDeep;
     final button = OutlinedButton(
-      onPressed: onPressed,
+      onPressed: isLoading ? null : onPressed,
       style: OutlinedButton.styleFrom(
         backgroundColor: colors.surface,
         foregroundColor: fg,
@@ -151,27 +153,36 @@ class JCSecondaryButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.md + 4),
         ),
       ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 18),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      child: isLoading
+          ? SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: fg,
+              ),
+            )
+          : Row(
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
 
     return JCPressableScale(
-      onTap: onPressed,
+      onTap: isLoading ? null : onPressed,
       child: expand ? SizedBox(width: double.infinity, child: button) : button,
     );
   }

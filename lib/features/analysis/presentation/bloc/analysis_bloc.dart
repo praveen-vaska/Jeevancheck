@@ -128,6 +128,22 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
   final ProductRepository _productRepository;
   final AnalysisRepository _analysisRepository;
 
+  List<IngredientInfo> _mergeIngredients(
+    List<IngredientInfo> catalog,
+    List<IngredientInfo> aiIngredients,
+  ) {
+    if (aiIngredients.isEmpty) return catalog;
+    final seenNames = catalog.map((e) => e.name.toLowerCase()).toSet();
+    final merged = List<IngredientInfo>.from(catalog);
+    for (final ai in aiIngredients) {
+      if (!seenNames.contains(ai.name.toLowerCase())) {
+        merged.add(ai);
+        seenNames.add(ai.name.toLowerCase());
+      }
+    }
+    return merged;
+  }
+
   Future<void> _onAnalyzeById(
     AnalysisRequested event,
     Emitter<AnalysisState> emit,
@@ -152,7 +168,7 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
       emit(state.copyWith(
         isLoading: false,
         product: product,
-        ingredients: ingredients,
+        ingredients: _mergeIngredients(ingredients, result.aiIngredients),
         result: result,
       ));
     } catch (e) {
@@ -165,19 +181,23 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
     Emitter<AnalysisState> emit,
   ) async {
     emit(state.copyWith(isLoading: true, clearError: true, clearAi: true));
-    final ingredients =
-        await _analysisRepository.resolveIngredients(event.product);
-    final result = await _analysisRepository.analyzeProduct(
-      product: event.product,
-      profile: event.profile,
-      activeAlerts: event.activeAlerts,
-    );
-    emit(state.copyWith(
-      isLoading: false,
-      product: event.product,
-      ingredients: ingredients,
-      result: result,
-    ));
+    try {
+      final ingredients =
+          await _analysisRepository.resolveIngredients(event.product);
+      final result = await _analysisRepository.analyzeProduct(
+        product: event.product,
+        profile: event.profile,
+        activeAlerts: event.activeAlerts,
+      );
+      emit(state.copyWith(
+        isLoading: false,
+        product: event.product,
+        ingredients: _mergeIngredients(ingredients, result.aiIngredients),
+        result: result,
+      ));
+    } catch (e) {
+      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    }
   }
 
   Future<void> _onAskAi(

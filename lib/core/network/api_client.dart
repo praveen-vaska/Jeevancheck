@@ -15,7 +15,7 @@ class ApiClient {
     Dio? dio,
     TokenRefreshCallback? onRefreshToken,
     void Function()? onUnauthorized,
-  }) {
+  }) : _usesCustomDio = dio != null {
     _dio = dio ??
         Dio(
           BaseOptions(
@@ -54,12 +54,69 @@ class ApiClient {
 
   late final Dio _dio;
   final NetworkInfo _networkInfo;
+  final bool _usesCustomDio;
+  bool _probedLocalHosts = false;
+
+  String get currentBaseUrl => _dio.options.baseUrl;
+
+  void setBaseUrl(String? rawUrl) {
+    final trimmed = rawUrl?.trim() ?? '';
+    final target = trimmed.isEmpty ? AppEnv.apiBaseUrl : trimmed;
+    if (target != AppEnv.apiBaseUrl) {
+      _probedLocalHosts = true;
+    }
+    _dio.options.baseUrl = target;
+  }
+
+  /// Checks `/health` on the configured backend root URL.
+  Future<bool> checkHealth({String? baseUrlOverride}) async {
+    if (!await _networkInfo.isConnected) return false;
+    final raw = (baseUrlOverride?.trim().isNotEmpty ?? false)
+        ? baseUrlOverride!.trim()
+        : _dio.options.baseUrl;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return false;
+    final healthUri = uri.replace(
+      path: '/health',
+      query: null,
+      fragment: null,
+    );
+    try {
+      final probe = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(milliseconds: 2500),
+          receiveTimeout: const Duration(milliseconds: 2500),
+        ),
+      );
+      final resp = await probe.get<Map<String, dynamic>>(healthUri.toString());
+      return resp.statusCode == 200 && resp.data?['status'] == 'ok';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _resolveLocalDevHostIfNeeded() async {
+    if (_usesCustomDio ||
+        _probedLocalHosts ||
+        _dio.options.baseUrl != AppEnv.apiBaseUrl) {
+      return;
+    }
+    _probedLocalHosts = true;
+    final results = await Future.wait([
+      checkHealth(baseUrlOverride: AppEnv.apiBaseUrl),
+      checkHealth(baseUrlOverride: 'http://127.0.0.1:8000/api/v1'),
+    ]);
+    if (!results[0] && results[1]) {
+      _dio.options.baseUrl = 'http://127.0.0.1:8000/api/v1';
+    }
+  }
 
   Future<Response<T>> get<T>(
     String path, {
     Map<String, dynamic>? queryParameters,
   }) async {
     await _ensureConnected();
+    await _resolveLocalDevHostIfNeeded();
     try {
       return await _dio.get<T>(path, queryParameters: queryParameters);
     } on DioException catch (e) {
@@ -71,13 +128,19 @@ class ApiClient {
     String path, {
     Object? data,
     Map<String, dynamic>? queryParameters,
+    Duration? receiveTimeout,
+    Duration? sendTimeout,
   }) async {
     await _ensureConnected();
+    await _resolveLocalDevHostIfNeeded();
     try {
       return await _dio.post<T>(
         path,
         data: data,
         queryParameters: queryParameters,
+        options: (receiveTimeout != null || sendTimeout != null)
+            ? Options(receiveTimeout: receiveTimeout, sendTimeout: sendTimeout)
+            : null,
       );
     } on DioException catch (e) {
       throw ApiFailureException(mapDioError(e));

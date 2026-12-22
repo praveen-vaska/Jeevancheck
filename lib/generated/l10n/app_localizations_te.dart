@@ -1112,4 +1112,28 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get colorThemeAmber => 'బంగారు రంగు';
+
+  @override
+  String get nutritionCarbs => 'కార్బోహైడ్రేట్లు';
+
+  @override
+  String get backendAiTitle => 'ఏఐ బ్యాకెండ్ సర్వర్';
+
+  @override
+  String get backendAiSubtitle =>
+      'ఖచ్చితమైన స్కాన్ కోసం FastAPI Gemini AI వాడుతుంది';
+
+  @override
+  String get backendUrlLabel => 'బ్యాకెండ్ సర్వర్ URL';
+
+  @override
+  String get testConnectionBtn => 'కనెక్షన్ తనిఖీ చేయండి';
+
+  @override
+  String get backendConnectedMsg =>
+      'ఏఐ బ్యాకెండ్ కనెక్ట్ అయింది & సిద్ధంగా ఉంది';
+
+  @override
+  String get backendOfflineMsg =>
+      'బ్యాకెండ్ అందుబాటులో లేదు — డివైస్ OCR వాడుతోంది';
 }

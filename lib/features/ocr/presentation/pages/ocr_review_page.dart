@@ -38,6 +38,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
   late final TextEditingController _allergensController;
   late final TextEditingController _servingController;
   late final TextEditingController _caloriesController;
+  late final TextEditingController _carbsController;
   late final TextEditingController _sugarController;
   late final TextEditingController _addedSugarController;
   late final TextEditingController _sodiumController;
@@ -71,6 +72,9 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
     _servingController = TextEditingController(text: d?.servingSize ?? '');
     _caloriesController = TextEditingController(
       text: d?.caloriesKcal?.toString() ?? '',
+    );
+    _carbsController = TextEditingController(
+      text: d?.carbsG?.toString() ?? '',
     );
     _sugarController = TextEditingController(text: d?.sugarG?.toString() ?? '');
     _addedSugarController = TextEditingController(
@@ -110,6 +114,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
     _allergensController.dispose();
     _servingController.dispose();
     _caloriesController.dispose();
+    _carbsController.dispose();
     _sugarController.dispose();
     _addedSugarController.dispose();
     _sodiumController.dispose();
@@ -168,6 +173,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
           ? null
           : _servingController.text.trim(),
       caloriesKcal: _parseNum(_caloriesController),
+      carbsG: _parseNum(_carbsController),
       sugarG: _parseNum(_sugarController),
       addedSugarG: _parseNum(_addedSugarController),
       sodiumMg: _parseNum(_sodiumController),
@@ -344,8 +350,9 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: AppTextField(
-                                controller: _sugarController,
-                                label: l10n.totalSugarG,
+                                controller: _carbsController,
+                                label:
+                                    '${l10n.nutritionCarbs} (${l10n.gramsUnit})',
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                   decimal: true,
@@ -357,6 +364,17 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                         const SizedBox(height: AppSpacing.md),
                         Row(
                           children: [
+                            Expanded(
+                              child: AppTextField(
+                                controller: _sugarController,
+                                label: l10n.totalSugarG,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: AppTextField(
                                 controller: _addedSugarController,
@@ -367,7 +385,11 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.sm),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          children: [
                             Expanded(
                               child: AppTextField(
                                 controller: _sodiumController,
@@ -378,11 +400,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Row(
-                          children: [
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: AppTextField(
                                 controller: _proteinController,
@@ -393,7 +411,11 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.sm),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          children: [
                             Expanded(
                               child: AppTextField(
                                 controller: _fatController,
@@ -404,11 +426,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Row(
-                          children: [
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: AppTextField(
                                 controller: _satFatController,
@@ -419,18 +437,15 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: AppTextField(
-                                controller: _fiberController,
-                                label: l10n.fiberG,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                              ),
-                            ),
                           ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          controller: _fiberController,
+                          label: l10n.fiberG,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                         ),
                       ],
                     ),

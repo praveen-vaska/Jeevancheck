@@ -48,10 +48,10 @@ abstract final class JCVoiceQuickHelper {
       product: product,
       analysis: resolvedAnalysis,
       profile: profile,
+      resolvedIngredients: resolvedAnalysis.aiIngredients,
     );
 
-    final quickSegments = segments.take(2).toList();
-    if (quickSegments.isEmpty) return;
+    if (segments.isEmpty) return;
 
     final messenger = ScaffoldMessenger.maybeOf(context);
     final pName = JCDomainL10n.productName(context, product);
@@ -64,7 +64,7 @@ abstract final class JCVoiceQuickHelper {
     );
 
     await sl<PlatformCapabilitiesService>().speakSegments(
-      segments: quickSegments,
+      segments: segments,
       languageCode: _ttsLocaleCode(activeLang),
       speechRate: settings.ttsSpeechRate,
     );

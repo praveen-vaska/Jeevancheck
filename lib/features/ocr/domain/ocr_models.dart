@@ -117,6 +117,7 @@ class OcrParsedLabel extends Equatable {
   Product toProduct({String? idOverride}) {
     final now = DateTime.now();
     final hasAnyNutrition = caloriesKcal != null ||
+        carbsG != null ||
         sugarG != null ||
         sodiumMg != null ||
         proteinG != null ||
@@ -163,6 +164,7 @@ class OcrParsedLabel extends Equatable {
           ? NutritionFacts(
               servingSizeText: servingSize ?? 'Per label',
               caloriesPerServing: caloriesKcal,
+              carbsPerServingG: carbsG,
               sugarPerServingG: sugarG,
               sodiumPerServingMg: sodiumMg,
               saturatedFatPerServingG: saturatedFatG,
@@ -182,7 +184,7 @@ class OcrParsedLabel extends Equatable {
       missingInformation: missing,
       usageGuidance:
           guidanceParts.isEmpty ? null : guidanceParts.join(' • '),
-      dataSource: 'On-Device OCR ($scanMethod)',
+      dataSource: scanMethod,
       lastUpdated: now,
       verificationStatus: DataVerificationStatus.communityUnverified,
       ocrConfidence: confidence,

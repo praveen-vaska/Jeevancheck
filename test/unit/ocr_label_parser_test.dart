@@ -100,5 +100,29 @@ Exp: 10/2027
       expect(parsed.qualityWarnings, isNotEmpty);
       expect(parsed.requiresManualReview, isTrue);
     });
+
+    test('skips FSSAI/MRP headers and parses tabular nutrition formats', () {
+      const tableText = '''
+FSSAI Lic. No.
+Net Wt
+NutriCrunch Oats Cookies
+Ingredients: Whole Grain Oats, Rolled Wheat, Cane Sugar, Butter
+Energy (kcal) | 450
+Carbohydrates (g) | 62.5
+Total Sugars (g) | 18.0
+Sodium (mg) | 240
+''';
+
+      final parsed = parser.parse(
+        rawText: tableText,
+        category: ProductCategory.food,
+      );
+
+      expect(parsed.productName, 'NutriCrunch Oats Cookies');
+      expect(parsed.caloriesKcal, 450);
+      expect(parsed.carbsG, 62.5);
+      expect(parsed.sugarG, 18.0);
+      expect(parsed.sodiumMg, 240);
+    });
   });
 }

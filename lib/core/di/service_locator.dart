@@ -123,6 +123,7 @@ Future<void> setupServiceLocator({
       apiClient: sl<ApiClient>(),
       networkInfo: sl<NetworkInfo>(),
       cacheService: sl<OfflineCacheService>(),
+      settingsRepository: sl<SettingsRepository>(),
       riskEngine: sl<ProductRiskEngine>(),
     ),
   );

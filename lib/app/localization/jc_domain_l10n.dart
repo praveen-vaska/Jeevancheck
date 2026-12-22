@@ -435,8 +435,10 @@ abstract final class JCDomainL10n {
     return localizedShortDate(context, date);
   }
 
-  static String localizedShortDate(BuildContext context, DateTime date) {
-    final code = langCode(context);
+  static String localizedShortDate(BuildContext context, DateTime date) =>
+      localizedShortDateByCode(langCode(context), date);
+
+  static String localizedShortDateByCode(String code, DateTime date) {
     const monthsEn = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -644,19 +646,27 @@ abstract final class JCDomainL10n {
     return raw.replaceAll('•', ',').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
+  static String _formatCleanNum(double val) {
+    final rounded = val.roundToDouble();
+    return (val - rounded).abs() < 0.05
+        ? val.round().toString()
+        : val.toStringAsFixed(1);
+  }
+
   /// Generates a complete, start-to-end spoken report split cleanly into
-  /// sequential segments:
-  /// 1. Product intro + Verdict + Clarity Score
+  /// 6 sequential sections covering every displayed detail:
+  /// 1. Product intro + Verdict + Clarity Score + Missing data
   /// 2. Personalized health reasons & allergens
-  /// 3. Key label takeaways
-  /// 4. Complete nutrition breakdown
-  /// 5. Ingredient explanations
-  /// 6. AI recommendations, care guidance, doctor questions & disclaimer
+  /// 3. Key label takeaways + Expiry/Batch + Regulatory notice
+  /// 4. Complete nutrition breakdown (incl. carbs & AI nutrition commentary)
+  /// 5. ALL ingredients explained (no artificial 5-item cap)
+  /// 6. AI recommendations, actions, medicine/cosmetic care, questions & disclaimer
   static List<String> buildFullSpokenReportSegments({
     required String languageName,
     required Product product,
     required ProductAnalysisResult analysis,
     HealthProfile profile = const HealthProfile(),
+    List<IngredientInfo>? resolvedIngredients,
   }) {
     final code = codeFromLanguageName(languageName);
     final level = analysis.overallDisplayLevel;
@@ -665,7 +675,24 @@ abstract final class JCDomainL10n {
     final pSummary = JCCatalogL10n.productSummary(code, product);
     final pCategory = categoryByCode(code, product.category);
     final n = product.nutrition;
-    final ings = MockIngredients.resolve(product.ingredientIds);
+
+    // Merge catalog resolved ingredients + AI-explained ingredients cleanly.
+    final catalogIngs = MockIngredients.resolve(product.ingredientIds);
+    final sourceIngs = resolvedIngredients ??
+        (analysis.aiIngredients.isNotEmpty
+            ? [...catalogIngs, ...analysis.aiIngredients]
+            : catalogIngs);
+    final seenNames = <String>{};
+    final ings = <IngredientInfo>[];
+    for (final ing in sourceIngs) {
+      if (seenNames.add(ing.name.toLowerCase())) {
+        ings.add(ing);
+      }
+    }
+    final remainingRaw = product.rawIngredientLabels
+        .where((r) => !seenNames.any((s) => s.contains(r.toLowerCase()) || r.toLowerCase().contains(s)))
+        .toList();
+
     final segments = <String>[];
 
     if (code == 'te') {
@@ -680,11 +707,16 @@ abstract final class JCDomainL10n {
           'గమనిక: ఈ ప్యాకెట్ లేబుల్ వివరాలు అసంపూర్తిగా ఉన్నాయి. అసలు ప్యాక్ చదవండి.',
       };
 
-      // Segment 1: Product & Verdict
-      segments.add(_sanitizeForSpeech(
-        code,
-        'జీవన్‌చెక్ పూర్తి విశ్లేషణ. $pName. బ్రాండ్: $pBrand. విభాగం: $pCategory. $pSummary $verdict లేబుల్ స్పష్టత స్కోర్ 100 కు ${analysis.general.clarityScore} పాయింట్లు.',
-      ));
+      // Segment 1: Product, Verdict & Completeness
+      final seg1 = StringBuffer(
+        'జీవన్‌చెక్ పూర్తి విశ్లేషణ. $pName. బ్రాండ్: $pBrand. విభాగం: $pCategory. $pSummary $verdict లేబుల్ స్పష్టత స్కోర్ 100 కు ${analysis.general.clarityScore} పాయింట్లు. ',
+      );
+      if (product.missingInformation.isNotEmpty) {
+        final missingTe =
+            JCCatalogL10n.productMissingInfo(code, product).join(', ');
+        seg1.write('లేబుల్‌లో లేని వివరాలు: $missingTe. ');
+      }
+      segments.add(_sanitizeForSpeech(code, seg1.toString()));
 
       // Segment 2: Personalized Health & Allergies
       final persBuf = StringBuffer('వ్యక్తిగత ఆరోగ్య విశ్లేషణ. ');
@@ -716,7 +748,7 @@ abstract final class JCDomainL10n {
       }
       segments.add(_sanitizeForSpeech(code, persBuf.toString()));
 
-      // Segment 3: General Takeaways & Recall Notice
+      // Segment 3: General Takeaways, Batch/Expiry & Recall Notice
       final genBuf = StringBuffer('ప్రధాన లేబుల్ అంశాలు. ');
       if (analysis.general.findings.isEmpty) {
         genBuf.write('${JCCatalogL10n.generalSummary(code, analysis.general)} ');
@@ -737,6 +769,14 @@ abstract final class JCDomainL10n {
           genBuf.write('$t. $e ');
         }
       }
+      if (product.expiryInfo?.batchNumber != null) {
+        genBuf.write('బ్యాచ్ సంఖ్య: ${product.expiryInfo!.batchNumber}. ');
+      }
+      if (product.expiryInfo?.expiryDate != null) {
+        genBuf.write(
+          'గడువు తేదీ: ${localizedShortDateByCode(code, product.expiryInfo!.expiryDate!)}. ',
+        );
+      }
       if (analysis.regulatory.status != RegulatoryStatusType.noActiveNotice) {
         genBuf.write('${JCCatalogL10n.regulatoryNote(code, analysis.regulatory)} ');
       }
@@ -751,9 +791,13 @@ abstract final class JCDomainL10n {
           nutBuf.write(
               'శక్తి ${n.caloriesPerServing!.round()} కేలరీలు. ');
         }
+        if (n.carbsPerServingG != null) {
+          nutBuf.write(
+              'కార్బోహైడ్రేట్లు ${_formatCleanNum(n.carbsPerServingG!)} గ్రాములు. ');
+        }
         final sug = n.sugarPerServingG ?? n.sugarPer100G;
         if (sug != null) {
-          nutBuf.write('మొత్తం చక్కెర ${sug.toStringAsFixed(1)} గ్రాములు. ');
+          nutBuf.write('మొత్తం చక్కెర ${_formatCleanNum(sug)} గ్రాములు. ');
         }
         final sod = n.sodiumPerServingMg ?? n.sodiumPer100Mg;
         if (sod != null) {
@@ -761,43 +805,45 @@ abstract final class JCDomainL10n {
         }
         if (n.proteinPerServingG != null) {
           nutBuf.write(
-              'ప్రోటీన్ ${n.proteinPerServingG!.toStringAsFixed(1)} గ్రాములు. ');
+              'ప్రోటీన్ ${_formatCleanNum(n.proteinPerServingG!)} గ్రాములు. ');
         }
         if (n.totalFatPerServingG != null) {
           nutBuf.write(
-              'మొత్తం కొవ్వు ${n.totalFatPerServingG!.toStringAsFixed(1)} గ్రాములు. ');
+              'మొత్తం కొవ్వు ${_formatCleanNum(n.totalFatPerServingG!)} గ్రాములు. ');
         }
         if (n.saturatedFatPerServingG != null) {
           nutBuf.write(
-              'సంతృప్త కొవ్వు ${n.saturatedFatPerServingG!.toStringAsFixed(1)} గ్రాములు. ');
+              'సంతృప్త కొవ్వు ${_formatCleanNum(n.saturatedFatPerServingG!)} గ్రాములు. ');
         }
         if (n.fiberPerServingG != null) {
           nutBuf.write(
-              'పీచు పదార్థం ${n.fiberPerServingG!.toStringAsFixed(1)} గ్రాములు. ');
+              'పీచు పదార్థం ${_formatCleanNum(n.fiberPerServingG!)} గ్రాములు. ');
         }
         if (n.caffeinePerServingMg != null) {
           nutBuf.write(
               'కెఫీన్ ${n.caffeinePerServingMg!.round()} మిల్లీగ్రాములు. ');
         }
+        if (analysis.nutritionInterpretation != null &&
+            analysis.nutritionInterpretation!.isNotEmpty) {
+          nutBuf.write('${analysis.nutritionInterpretation} ');
+        }
         segments.add(_sanitizeForSpeech(code, nutBuf.toString()));
       }
 
-      // Segment 5: Key Ingredients Breakdown
-      if (ings.isNotEmpty) {
+      // Segment 5: ALL Ingredients Breakdown
+      if (ings.isNotEmpty || remainingRaw.isNotEmpty) {
         final ingBuf = StringBuffer('ప్రధాన పదార్థాల వివరణ. ');
-        for (final ing in ings.take(5)) {
+        for (final ing in ings) {
           ingBuf.write(
               '${JCCatalogL10n.ingredientName(code, ing)}: ${JCCatalogL10n.ingredientExplanation(code, ing)} ');
         }
+        if (remainingRaw.isNotEmpty) {
+          ingBuf.write('అదనపు పదార్థాలు: ${remainingRaw.join(', ')}. ');
+        }
         segments.add(_sanitizeForSpeech(code, ingBuf.toString()));
-      } else if (product.rawIngredientLabels.isNotEmpty) {
-        segments.add(_sanitizeForSpeech(
-          code,
-          'గుర్తించిన పదార్థాలు: ${product.rawIngredientLabels.join(', ')}.',
-        ));
       }
 
-      // Segment 6: AI Recommendations, Usage Guidance, Questions & Disclaimer
+      // Segment 6: AI Recommendations, Medicine/Cosmetic Guidance, Actions, Questions & Disclaimer
       final recBuf = StringBuffer('ఏఐ సిఫార్సులు మరియు తదుపరి సూచనలు. ');
       recBuf.write('${JCCatalogL10n.generalSummary(code, analysis.general)} ');
       final usage = JCCatalogL10n.productUsageGuidance(code, product);
@@ -812,7 +858,13 @@ abstract final class JCDomainL10n {
         recBuf.write(
             'చర్మ జాగ్రత్త: ఉపయోగించే ముందు చిన్న భాగంలో ప్యాచ్ టెస్ట్ చేసుకోండి. ');
       }
-      final qs = JCCatalogL10n.recommendationQuestions(code, product, analysis);
+      if (analysis.suggestedActions.isNotEmpty) {
+        recBuf.write(
+            'సూచించిన చర్యలు: ${analysis.suggestedActions.join('. ')}. ');
+      }
+      final qs = analysis.questionsForProfessional.isNotEmpty
+          ? analysis.questionsForProfessional
+          : JCCatalogL10n.recommendationQuestions(code, product, analysis);
       recBuf.write('డాక్టర్ లేదా నిపుణుడిని అడగవలసిన ప్రశ్నలు: ${qs.join(' ')} ');
       recBuf.write(
           'ఇది కేవలం సమాచారం మాత్రమే, వైద్య నిర్ధారణ లేదా చికిత్స సలహా కాదు.');
@@ -834,13 +886,24 @@ abstract final class JCDomainL10n {
       };
 
       // Segment 1
-      segments.add(_sanitizeForSpeech(
-        code,
-        'जीवनचेक पूरा विश्लेषण। $pName। ब्रांड: $pBrand। श्रेणी: $pCategory। $pSummary $verdict लेबल स्पष्टता स्कोर 100 में से ${analysis.general.clarityScore} अंक है।',
-      ));
+      final seg1 = StringBuffer(
+        'जीवनचेक पूरा विश्लेषण। $pName। ब्रांड: $pBrand। श्रेणी: $pCategory। $pSummary $verdict लेबल स्पष्टता स्कोर 100 में से ${analysis.general.clarityScore} अंक है। ',
+      );
+      if (product.missingInformation.isNotEmpty) {
+        final missingHi =
+            JCCatalogL10n.productMissingInfo(code, product).join(', ');
+        seg1.write('पैकेट पर अनुपलब्ध जानकारी: $missingHi। ');
+      }
+      segments.add(_sanitizeForSpeech(code, seg1.toString()));
 
       // Segment 2
       final persBuf = StringBuffer('व्यक्तिगत स्वास्थ्य विश्लेषण। ');
+      if (analysis.personalized.matchedAllergens.isNotEmpty) {
+        final list = analysis.personalized.matchedAllergens
+            .map((e) => JCCatalogL10n.allergenName(code, e))
+            .join(', ');
+        persBuf.write('एलर्जी चेतावनी: $list। ');
+      }
       if (analysis.personalized.findings.isEmpty) {
         persBuf.write(
             '${JCCatalogL10n.personalizedSummary(code, analysis.personalized, profile)} ');
@@ -884,6 +947,14 @@ abstract final class JCDomainL10n {
           genBuf.write('$t। $e ');
         }
       }
+      if (product.expiryInfo?.batchNumber != null) {
+        genBuf.write('बैच नंबर: ${product.expiryInfo!.batchNumber}। ');
+      }
+      if (product.expiryInfo?.expiryDate != null) {
+        genBuf.write(
+          'समाप्ति तिथि: ${localizedShortDateByCode(code, product.expiryInfo!.expiryDate!)}। ',
+        );
+      }
       if (analysis.regulatory.status != RegulatoryStatusType.noActiveNotice) {
         genBuf.write('${JCCatalogL10n.regulatoryNote(code, analysis.regulatory)} ');
       }
@@ -897,9 +968,13 @@ abstract final class JCDomainL10n {
         if (n.caloriesPerServing != null) {
           nutBuf.write('ऊर्जा ${n.caloriesPerServing!.round()} कैलोरी। ');
         }
+        if (n.carbsPerServingG != null) {
+          nutBuf.write(
+              'कार्बोहाइड्रेट ${_formatCleanNum(n.carbsPerServingG!)} ग्राम। ');
+        }
         final sug = n.sugarPerServingG ?? n.sugarPer100G;
         if (sug != null) {
-          nutBuf.write('कुल चीनी ${sug.toStringAsFixed(1)} ग्राम। ');
+          nutBuf.write('कुल चीनी ${_formatCleanNum(sug)} ग्राम। ');
         }
         final sod = n.sodiumPerServingMg ?? n.sodiumPer100Mg;
         if (sod != null) {
@@ -907,40 +982,42 @@ abstract final class JCDomainL10n {
         }
         if (n.proteinPerServingG != null) {
           nutBuf.write(
-              'प्रोटीन ${n.proteinPerServingG!.toStringAsFixed(1)} ग्राम। ');
+              'प्रोटीन ${_formatCleanNum(n.proteinPerServingG!)} ग्राम। ');
         }
         if (n.totalFatPerServingG != null) {
           nutBuf.write(
-              'कुल वसा ${n.totalFatPerServingG!.toStringAsFixed(1)} ग्राम। ');
+              'कुल वसा ${_formatCleanNum(n.totalFatPerServingG!)} ग्राम। ');
         }
         if (n.saturatedFatPerServingG != null) {
           nutBuf.write(
-              'संतृप्त वसा ${n.saturatedFatPerServingG!.toStringAsFixed(1)} ग्राम। ');
+              'संतृप्त वसा ${_formatCleanNum(n.saturatedFatPerServingG!)} ग्राम। ');
         }
         if (n.fiberPerServingG != null) {
           nutBuf.write(
-              'फाइबर ${n.fiberPerServingG!.toStringAsFixed(1)} ग्राम। ');
+              'फाइबर ${_formatCleanNum(n.fiberPerServingG!)} ग्राम। ');
         }
         if (n.caffeinePerServingMg != null) {
           nutBuf.write(
               'कैफीन ${n.caffeinePerServingMg!.round()} मिलीग्राम। ');
         }
+        if (analysis.nutritionInterpretation != null &&
+            analysis.nutritionInterpretation!.isNotEmpty) {
+          nutBuf.write('${analysis.nutritionInterpretation} ');
+        }
         segments.add(_sanitizeForSpeech(code, nutBuf.toString()));
       }
 
-      // Segment 5
-      if (ings.isNotEmpty) {
+      // Segment 5: ALL Ingredients
+      if (ings.isNotEmpty || remainingRaw.isNotEmpty) {
         final ingBuf = StringBuffer('मुख्य सामग्री की जानकारी। ');
-        for (final ing in ings.take(5)) {
+        for (final ing in ings) {
           ingBuf.write(
               '${JCCatalogL10n.ingredientName(code, ing)}: ${JCCatalogL10n.ingredientExplanation(code, ing)} ');
         }
+        if (remainingRaw.isNotEmpty) {
+          ingBuf.write('अतिरिक्त सामग्री: ${remainingRaw.join(', ')}। ');
+        }
         segments.add(_sanitizeForSpeech(code, ingBuf.toString()));
-      } else if (product.rawIngredientLabels.isNotEmpty) {
-        segments.add(_sanitizeForSpeech(
-          code,
-          'पहचानी गई सामग्री: ${product.rawIngredientLabels.join(', ')}।',
-        ));
       }
 
       // Segment 6
@@ -958,7 +1035,12 @@ abstract final class JCDomainL10n {
         recBuf.write(
             'त्वचा देखभाल नोट: उपयोग से पहले पैच टेस्ट अवश्य करें। ');
       }
-      final qs = JCCatalogL10n.recommendationQuestions(code, product, analysis);
+      if (analysis.suggestedActions.isNotEmpty) {
+        recBuf.write('मुख्य सुझाव: ${analysis.suggestedActions.join('. ')}। ');
+      }
+      final qs = analysis.questionsForProfessional.isNotEmpty
+          ? analysis.questionsForProfessional
+          : JCCatalogL10n.recommendationQuestions(code, product, analysis);
       recBuf.write('डॉक्टर या विशेषज्ञ से पूछने योग्य प्रश्न: ${qs.join(' ')} ');
       recBuf.write(
           'यह केवल जानकारी के लिए है, चिकित्सा सलाह या निदान नहीं है।');
@@ -977,11 +1059,22 @@ abstract final class JCDomainL10n {
         'Note: Some label information is incomplete. Please verify the physical pack.',
     };
 
-    segments.add(
-      'JeevanCheck full product analysis. ${product.name}, by ${product.brand}. Category: ${product.category.label}. ${product.summary} $verdictEn Label clarity index is ${analysis.general.clarityScore} out of 100.',
+    final seg1En = StringBuffer(
+      'JeevanCheck full product analysis. ${product.name}, by ${product.brand}. Category: ${product.category.label}. ${product.summary} $verdictEn Label clarity index is ${analysis.general.clarityScore} out of 100. ',
     );
+    if (product.missingInformation.isNotEmpty) {
+      seg1En.write(
+        'Missing label fields: ${product.missingInformation.join(', ')}. ',
+      );
+    }
+    segments.add(seg1En.toString().trim());
 
     final persEn = StringBuffer('Personalized health analysis. ');
+    if (analysis.personalized.matchedAllergens.isNotEmpty) {
+      persEn.write(
+        'Allergen match alert: ${analysis.personalized.matchedAllergens.join(', ')}. ',
+      );
+    }
     if (analysis.personalized.findings.isEmpty) {
       persEn.write('${analysis.personalized.summary} ');
     } else {
@@ -999,6 +1092,14 @@ abstract final class JCDomainL10n {
         genEn.write('${f.title}. ${f.explanation} ');
       }
     }
+    if (product.expiryInfo?.batchNumber != null) {
+      genEn.write('Batch number: ${product.expiryInfo!.batchNumber}. ');
+    }
+    if (product.expiryInfo?.expiryDate != null) {
+      genEn.write(
+        'Expiry date: ${localizedShortDateByCode(code, product.expiryInfo!.expiryDate!)}. ',
+      );
+    }
     if (analysis.regulatory.status != RegulatoryStatusType.noActiveNotice) {
       genEn.write('${analysis.regulatory.note} ');
     }
@@ -1012,9 +1113,13 @@ abstract final class JCDomainL10n {
       if (n.caloriesPerServing != null) {
         nutEn.write('Calories ${n.caloriesPerServing!.round()}. ');
       }
+      if (n.carbsPerServingG != null) {
+        nutEn.write(
+            'Carbohydrates ${_formatCleanNum(n.carbsPerServingG!)} grams. ');
+      }
       final sug = n.sugarPerServingG ?? n.sugarPer100G;
       if (sug != null) {
-        nutEn.write('Total sugar ${sug.toStringAsFixed(1)} grams. ');
+        nutEn.write('Total sugar ${_formatCleanNum(sug)} grams. ');
       }
       final sod = n.sodiumPerServingMg ?? n.sodiumPer100Mg;
       if (sod != null) {
@@ -1022,35 +1127,40 @@ abstract final class JCDomainL10n {
       }
       if (n.proteinPerServingG != null) {
         nutEn.write(
-            'Protein ${n.proteinPerServingG!.toStringAsFixed(1)} grams. ');
+            'Protein ${_formatCleanNum(n.proteinPerServingG!)} grams. ');
       }
       if (n.totalFatPerServingG != null) {
         nutEn.write(
-            'Total fat ${n.totalFatPerServingG!.toStringAsFixed(1)} grams. ');
+            'Total fat ${_formatCleanNum(n.totalFatPerServingG!)} grams. ');
       }
       if (n.saturatedFatPerServingG != null) {
         nutEn.write(
-            'Saturated fat ${n.saturatedFatPerServingG!.toStringAsFixed(1)} grams. ');
+            'Saturated fat ${_formatCleanNum(n.saturatedFatPerServingG!)} grams. ');
       }
       if (n.fiberPerServingG != null) {
         nutEn.write(
-            'Dietary fiber ${n.fiberPerServingG!.toStringAsFixed(1)} grams. ');
+            'Dietary fiber ${_formatCleanNum(n.fiberPerServingG!)} grams. ');
       }
       if (n.caffeinePerServingMg != null) {
         nutEn.write(
             'Caffeine ${n.caffeinePerServingMg!.round()} milligrams. ');
       }
+      if (analysis.nutritionInterpretation != null &&
+          analysis.nutritionInterpretation!.isNotEmpty) {
+        nutEn.write('${analysis.nutritionInterpretation} ');
+      }
       segments.add(nutEn.toString().trim());
     }
 
-    if (ings.isNotEmpty) {
+    if (ings.isNotEmpty || remainingRaw.isNotEmpty) {
       final ingEn = StringBuffer('Key ingredients explained. ');
-      for (final ing in ings.take(5)) {
+      for (final ing in ings) {
         ingEn.write('${ing.name}: ${ing.simpleExplanation} ');
       }
+      if (remainingRaw.isNotEmpty) {
+        ingEn.write('Additional listed ingredients: ${remainingRaw.join(', ')}. ');
+      }
       segments.add(ingEn.toString().trim());
-    } else if (product.rawIngredientLabels.isNotEmpty) {
-      segments.add('Ingredients listed: ${product.rawIngredientLabels.join(', ')}.');
     }
 
     final recEn = StringBuffer('AI recommendations and next steps. ');
@@ -1066,7 +1176,12 @@ abstract final class JCDomainL10n {
       recEn.write(
           'Consider a small patch test before full application on sensitive skin. ');
     }
-    final qs = JCCatalogL10n.recommendationQuestions(code, product, analysis);
+    if (analysis.suggestedActions.isNotEmpty) {
+      recEn.write('Suggested actions: ${analysis.suggestedActions.join('. ')}. ');
+    }
+    final qs = analysis.questionsForProfessional.isNotEmpty
+        ? analysis.questionsForProfessional
+        : JCCatalogL10n.recommendationQuestions(code, product, analysis);
     recEn.write('Questions for your healthcare professional: ${qs.join(' ')} ');
     recEn.write(
         'Informational only, not a medical diagnosis or safety guarantee.');

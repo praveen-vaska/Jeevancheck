@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'product_models.dart';
+
 enum SafetyLevel {
   safe('Low Concern', 'No major demo rule flags'),
   caution('Caution Advised', 'Moderate considerations detected'),
@@ -155,6 +157,13 @@ class ProductAnalysisResult extends Equatable {
     required this.regulatory,
     required this.expiryStatus,
     required this.disclaimer,
+    this.nutritionInterpretation,
+    this.aiIngredients = const [],
+    this.suggestedActions = const [],
+    this.questionsForProfessional = const [],
+    this.evidenceReferences = const [],
+    this.aiConfidenceNote,
+    this.aiProviderUsed,
   });
 
   final String productId;
@@ -165,6 +174,13 @@ class ProductAnalysisResult extends Equatable {
   final RegulatoryAssessment regulatory;
   final ExpiryStatus expiryStatus;
   final String disclaimer;
+  final String? nutritionInterpretation;
+  final List<IngredientInfo> aiIngredients;
+  final List<String> suggestedActions;
+  final List<String> questionsForProfessional;
+  final List<String> evidenceReferences;
+  final String? aiConfidenceNote;
+  final String? aiProviderUsed;
 
   SafetyLevel get overallDisplayLevel {
     if (regulatory.status == RegulatoryStatusType.simulatedRecall) {
@@ -198,5 +214,12 @@ class ProductAnalysisResult extends Equatable {
         regulatory,
         expiryStatus,
         disclaimer,
+        nutritionInterpretation,
+        aiIngredients,
+        suggestedActions,
+        questionsForProfessional,
+        evidenceReferences,
+        aiConfidenceNote,
+        aiProviderUsed,
       ];
 }

@@ -9,6 +9,8 @@ import '../../../../app/localization/jc_domain_l10n.dart';
 import '../../../../app/localization/l10n_ext.dart';
 import '../../../../core/animations/animation_config.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/network_info.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/services/platform_capabilities_service.dart';
@@ -26,6 +28,7 @@ import '../../../history/presentation/bloc/history_bloc.dart';
 import '../../../home/presentation/bloc/home_bloc.dart';
 import '../../../ocr/data/mlkit_ocr_service.dart';
 import '../../../ocr/domain/ocr_models.dart';
+import '../../../settings/presentation/bloc/settings_bloc.dart';
 import '../../domain/scanner_repository.dart';
 import '../bloc/scanner_bloc.dart';
 
@@ -92,6 +95,8 @@ class _ScannerPageState extends State<ScannerPage>
     final caps = sl<PlatformCapabilitiesService>();
     final ocr = sl<MlKitOcrService>();
     final selectedCategory = context.read<ScannerBloc>().state.selectedCategory;
+    final settings = context.read<SettingsBloc>().state.settings;
+    sl<ApiClient>().setBaseUrl(settings.backendBaseUrl);
 
     if (fromCamera) {
       final granted = await caps.ensureCameraPermission();
@@ -108,7 +113,6 @@ class _ScannerPageState extends State<ScannerPage>
     if (!mounted) return;
 
     if (path == null) {
-      // Desktop / test / user cancelled: offer OCR review or sample upload.
       if (!fromCamera) {
         context.read<ScannerBloc>().add(const ScannerImageUploadTriggered());
       } else {
@@ -123,26 +127,17 @@ class _ScannerPageState extends State<ScannerPage>
       return;
     }
 
-    if (!ocr.isMlKitSupportedPlatform) {
-      context.push(
-        '/ocr/review',
-        extra: OcrParsedLabel(
-          rawText: '',
-          category: selectedCategory,
-          confidence: 0.75,
-          imagePath: path,
-          scanMethod: fromCamera ? 'Camera Photo' : 'Gallery Photo',
-        ),
-      );
-      return;
-    }
-
     setState(() => _isRunningOcr = true);
     try {
-      final parsed = await ocr.processImageFile(
+      final parsed = await ocr.extractWithBackendOrLocal(
         filePath: path,
         category: selectedCategory,
-        scanMethod: fromCamera ? 'Camera ML Kit OCR' : 'Gallery ML Kit OCR',
+        apiClient: sl<ApiClient>(),
+        networkInfo: sl<NetworkInfo>(),
+        useBackendAi: settings.useBackendAi,
+        preferredLanguage: settings.preferredLanguage,
+        scanMethod: fromCamera ? 'Camera Scan' : 'Gallery Scan',
+        preferDevanagari: settings.preferredLanguage == 'Hindi',
       );
       if (!mounted) return;
       context.push('/ocr/review', extra: parsed);
@@ -206,6 +201,7 @@ class _ScannerPageState extends State<ScannerPage>
       ingredients: outcome.extractedIngredients,
       servingSize: p.nutrition?.servingSizeText,
       caloriesKcal: p.nutrition?.caloriesPerServing,
+      carbsG: p.nutrition?.carbsPerServingG,
       sugarG: p.nutrition?.sugarPerServingG,
       sodiumMg: p.nutrition?.sodiumPerServingMg,
       proteinG: p.nutrition?.proteinPerServingG,
@@ -905,14 +901,58 @@ class _ScannerPageState extends State<ScannerPage>
         state.status == ScannerStatus.scanning ||
         state.status == ScannerStatus.analyzing) {
       return AppCard(
+        gradient: JCGradients.healthBanner(
+          colors,
+          Theme.of(context).brightness == Brightness.dark,
+        ),
+        borderColor: colors.brand.withValues(alpha: 0.28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _isRunningOcr
-                  ? 'Extracting label text on-device...'
-                  : state.stageMessage,
-              style: textTheme.titleMedium,
+            Row(
+              children: [
+                JCPulseGlow(
+                  glowColor: colors.brand,
+                  reduceMotion: AnimationConfig.reduceMotion(context),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: JCGradients.iconSphere(
+                        colors.heroStart,
+                        colors.heroEnd,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      LucideIcons.sparkles,
+                      color: Colors.white,
+                      size: 19,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isRunningOcr
+                            ? 'Reading Label with AI Vision...'
+                            : state.stageMessage,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (_isRunningOcr)
+                        Text(
+                          'Extracting ingredients, nutrition & expiry cleanly',
+                          style: textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.base),
             const JCSkeletonLoader(height: 82),

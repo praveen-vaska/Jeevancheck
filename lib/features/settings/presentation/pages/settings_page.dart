@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/localization/jc_domain_l10n.dart';
 import '../../../../app/localization/l10n_ext.dart';
 import '../../../../core/animations/animation_config.dart';
+import '../../../../core/config/app_env.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/services/platform_capabilities_service.dart';
@@ -18,11 +20,23 @@ import '../../../authentication/presentation/bloc/auth_bloc.dart';
 import '../../../health_profile/presentation/bloc/health_profile_bloc.dart';
 import '../../../history/presentation/bloc/history_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_cubit.dart';
+import '../../domain/settings_repository.dart';
 import '../bloc/settings_bloc.dart';
 import '../bloc/theme_cubit.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
+  Future<void> _showBackendConfigSheet(
+    BuildContext context,
+    AppSettings current,
+  ) async {
+    await showJCBottomSheet<void>(
+      context,
+      title: context.l10n.backendAiTitle,
+      child: _BackendConfigSheetBody(initialSettings: current),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -409,6 +423,21 @@ class SettingsPage extends StatelessWidget {
                                   subtitle:
                                       '${l10n.allergyLabel} • ${l10n.dietLabel}',
                                   onTap: () => context.push('/profile/health'),
+                                ),
+                                Divider(color: colors.divider),
+                                _SettingsActionRow(
+                                  icon: LucideIcons.server,
+                                  tint: colors.brandSecondary,
+                                  title: l10n.backendAiTitle,
+                                  subtitle: settings.useBackendAi
+                                      ? (settings.backendBaseUrl.isEmpty
+                                            ? AppEnv.apiBaseUrl
+                                            : settings.backendBaseUrl)
+                                      : l10n.backendAiSubtitle,
+                                  onTap: () => _showBackendConfigSheet(
+                                    context,
+                                    settings,
+                                  ),
                                 ),
                                 Divider(color: colors.divider),
                                 SwitchListTile.adaptive(
@@ -906,6 +935,170 @@ class _SettingsActionRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BackendConfigSheetBody extends StatefulWidget {
+  const _BackendConfigSheetBody({required this.initialSettings});
+
+  final AppSettings initialSettings;
+
+  @override
+  State<_BackendConfigSheetBody> createState() =>
+      _BackendConfigSheetBodyState();
+}
+
+class _BackendConfigSheetBodyState extends State<_BackendConfigSheetBody> {
+  late final TextEditingController _urlController;
+  late bool _useBackendAi;
+  bool _testing = false;
+  bool? _connected;
+
+  @override
+  void initState() {
+    super.initState();
+    _useBackendAi = widget.initialSettings.useBackendAi;
+    _urlController = TextEditingController(
+      text: widget.initialSettings.backendBaseUrl.isEmpty
+          ? AppEnv.apiBaseUrl
+          : widget.initialSettings.backendBaseUrl,
+    );
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _testConnection() async {
+    setState(() {
+      _testing = true;
+      _connected = null;
+    });
+    final ok = await sl<ApiClient>().checkHealth(
+      baseUrlOverride: _urlController.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _connected = ok;
+    });
+  }
+
+  void _save() {
+    final trimmed = _urlController.text.trim();
+    final updatedUrl = trimmed == AppEnv.apiBaseUrl ? '' : trimmed;
+    final next = widget.initialSettings.copyWith(
+      useBackendAi: _useBackendAi,
+      backendBaseUrl: updatedUrl,
+    );
+    sl<ApiClient>().setBaseUrl(next.backendBaseUrl);
+    context.read<SettingsBloc>().add(SettingsUpdated(next));
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.jcColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.backendAiTitle),
+          subtitle: Text(l10n.backendAiSubtitle, style: textTheme.bodySmall),
+          value: _useBackendAi,
+          onChanged: (v) => setState(() => _useBackendAi = v),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppTextField(
+          controller: _urlController,
+          label: l10n.backendUrlLabel,
+          hintText: 'http://127.0.0.1:8000/api/v1',
+          prefixIcon: LucideIcons.globe,
+          keyboardType: TextInputType.url,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ActionChip(
+              avatar: const Icon(LucideIcons.smartphone, size: 14),
+              label: const Text('Phone (ADB 127.0.0.1)'),
+              onPressed: () =>
+                  _urlController.text = 'http://127.0.0.1:8000/api/v1',
+            ),
+            ActionChip(
+              avatar: const Icon(LucideIcons.monitor, size: 14),
+              label: const Text('Emulator (10.0.2.2)'),
+              onPressed: () => _urlController.text = AppEnv.apiBaseUrl,
+            ),
+          ],
+        ),
+        if (_connected != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _connected!
+                  ? colors.safeContainer
+                  : colors.cautionContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _connected!
+                      ? LucideIcons.circleCheck
+                      : LucideIcons.triangleAlert,
+                  size: 17,
+                  color: _connected! ? colors.safe : colors.caution,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _connected!
+                        ? l10n.backendConnectedMsg
+                        : l10n.backendOfflineMsg,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: _connected! ? colors.safe : colors.caution,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: JCSecondaryButton(
+                label: l10n.testConnectionBtn,
+                icon: LucideIcons.activity,
+                isLoading: _testing,
+                onPressed: _testConnection,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: JCPrimaryButton(
+                label: l10n.saveTooltip,
+                icon: LucideIcons.check,
+                onPressed: _save,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

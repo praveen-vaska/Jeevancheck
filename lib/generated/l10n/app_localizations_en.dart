@@ -1107,4 +1107,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get colorThemeAmber => 'Warm Amber';
+
+  @override
+  String get nutritionCarbs => 'Carbs';
+
+  @override
+  String get backendAiTitle => 'AI Backend Server';
+
+  @override
+  String get backendAiSubtitle => 'Uses FastAPI Gemini Vision & Analysis';
+
+  @override
+  String get backendUrlLabel => 'Backend Server URL';
+
+  @override
+  String get testConnectionBtn => 'Test Connection';
+
+  @override
+  String get backendConnectedMsg => 'AI Backend connected & ready';
+
+  @override
+  String get backendOfflineMsg =>
+      'Backend unreachable — using on-device fallback';
 }

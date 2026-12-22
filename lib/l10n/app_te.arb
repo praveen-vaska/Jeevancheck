@@ -352,5 +352,12 @@
   "colorThemeRoyal": "రాయల్ ఇండిగో",
   "colorThemeBerry": "బెర్రీ రోజ్",
   "colorThemeTeal": "ఆక్వా టీల్",
-  "colorThemeAmber": "బంగారు రంగు"
+  "colorThemeAmber": "బంగారు రంగు",
+  "nutritionCarbs": "కార్బోహైడ్రేట్లు",
+  "backendAiTitle": "ఏఐ బ్యాకెండ్ సర్వర్",
+  "backendAiSubtitle": "ఖచ్చితమైన స్కాన్ కోసం FastAPI Gemini AI వాడుతుంది",
+  "backendUrlLabel": "బ్యాకెండ్ సర్వర్ URL",
+  "testConnectionBtn": "కనెక్షన్ తనిఖీ చేయండి",
+  "backendConnectedMsg": "ఏఐ బ్యాకెండ్ కనెక్ట్ అయింది & సిద్ధంగా ఉంది",
+  "backendOfflineMsg": "బ్యాకెండ్ అందుబాటులో లేదు — డివైస్ OCR వాడుతోంది"
 }
